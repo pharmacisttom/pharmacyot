@@ -4,7 +4,7 @@ import { api } from '../lib/apiClient'
 import Swal from 'sweetalert2'
 import ShiftPalette from '../components/ShiftPalette.vue'
 import RosterTable from '../components/RosterTable.vue'
-import { Download, Printer, Sparkles, CheckCircle, Lock } from 'lucide-vue-next'
+import { Download, Printer, Sparkles, CheckCircle, Lock, Trash2 } from 'lucide-vue-next'
 import * as XLSX from 'xlsx'
 import { format, getDaysInMonth } from 'date-fns'
 
@@ -46,16 +46,11 @@ const fetchData = async () => {
 
     // Fetch Staff
     const staff = await api.get('/api/staff')
-    if (staff.length === 0) {
-       staffList.value = [
-         { id: '1', first_name: 'นงลักษณ์', last_name: 'สมบูรณ์', role: 'Pharmacist', position_title: 'Senior Pharmacist' },
-         { id: '2', first_name: 'สุชาติ', last_name: 'รักไทย', role: 'Pharmacist', position_title: 'Specialist' },
-         { id: '3', first_name: 'วิภา', last_name: 'ใจดี', role: 'Pharmacist', position_title: 'Certified' },
-         { id: '4', first_name: 'กรรณิกา', last_name: 'ดีเลิศ', role: 'Pharmacist', position_title: 'Trained' }
-       ]
-    } else {
-       staffList.value = staff
-    }
+    staffList.value = staff.sort((a, b) => {
+      const orderA = a.seniority_order ?? 999;
+      const orderB = b.seniority_order ?? 999;
+      return orderA - orderB;
+    })
 
     // Fetch Rosters, Status, and Holidays
     const [rosterData, statusRes, holidaysRes] = await Promise.all([
@@ -102,6 +97,34 @@ const autoGenerate = async () => {
     }
   }
 }
+const clearRoster = async () => {
+  if (rosterStatus.value === 'PUBLISHED') {
+    Swal.fire('ตารางถูกล็อค', 'ตารางเวรเดือนนี้ประกาศใช้แล้ว ไม่สามารถล้างข้อมูลได้', 'error')
+    return
+  }
+
+  const result = await Swal.fire({
+    title: 'ยืนยันล้างข้อมูล',
+    text: "ตารางเวรทั้งหมดในเดือนนี้จะถูกลบ คุณต้องการดำเนินการต่อหรือไม่?",
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#ef4444',
+    confirmButtonText: 'ใช่, ล้างข้อมูล',
+    cancelButtonText: 'ยกเลิก'
+  })
+
+  if (result.isConfirmed) {
+    try {
+      Swal.fire({ title: 'กำลังล้างข้อมูล...', allowOutsideClick: false, didOpen: () => Swal.showLoading() })
+      await api.post('/api/rosters/clear', { month: currentMonthStr.value })
+      await fetchData()
+      Swal.fire('สำเร็จ', 'ล้างข้อมูลตารางเวรเรียบร้อยแล้ว', 'success')
+    } catch (err) {
+      console.error(err)
+      Swal.fire('เกิดข้อผิดพลาด', err.message || 'ไม่สามารถล้างข้อมูลได้', 'error')
+    }
+  }
+}
 
 const publishRoster = async () => {
   const result = await Swal.fire({
@@ -135,13 +158,61 @@ const handleSelectShift = (shift) => {
   selectedShiftType.value = shift
 }
 
+const getSessionUser = () => {
+  const sessionStr = localStorage.getItem('session')
+  if (sessionStr) {
+    try {
+      const session = JSON.parse(sessionStr)
+      return session.user
+    } catch (e) {
+      return null
+    }
+  }
+  return null
+}
+
 const handleCellClick = async ({ staff, date, currentRosters }) => {
   if (rosterStatus.value === 'PUBLISHED') {
     Swal.fire('แจ้งเตือน', 'ตารางถูกประกาศแล้ว ไม่สามารถแก้ไขได้', 'warning')
     return
   }
+  
   if (!selectedShiftType.value) {
     Swal.fire('แจ้งเตือน', 'กรุณาเลือกประเภทเวรจากพาเลทด้านซ้ายก่อน', 'warning')
+    return
+  }
+
+  // Permissions & Limits for OFF and L
+  if (selectedShiftType.value.code === 'OFF' || selectedShiftType.value.code === 'L') {
+    const currentUser = getSessionUser()
+    const isOwner = currentUser && String(currentUser.staff_id) === String(staff.id)
+    
+    // Admin check removed as per strict requirement, only owner can manage
+    if (!isOwner) {
+      Swal.fire('แจ้งเตือน', 'คุณสามารถจัดการวันหยุด (OFF) และวันลา (L) ได้เฉพาะของตนเองเท่านั้น', 'warning')
+      return
+    }
+
+    const newShiftIds = currentRosters.map(r => r.shift_id)
+    // If adding a new OFF/L (not removing)
+    if (!newShiftIds.includes(selectedShiftType.value.id)) {
+      const currentDate = new Date()
+      const targetDate = new Date(date)
+      const monthDiff = (targetDate.getFullYear() - currentDate.getFullYear()) * 12 + (targetDate.getMonth() - currentDate.getMonth())
+      
+      if (monthDiff > 3) {
+        Swal.fire('แจ้งเตือน', 'สามารถจองวันหยุดล่วงหน้าได้สูงสุด 3 เดือนนับจากเดือนปัจจุบันเท่านั้น', 'warning')
+        return
+      }
+      if (monthDiff < 0) {
+         Swal.fire('แจ้งเตือน', 'ไม่สามารถจองวันหยุดย้อนหลังได้', 'warning')
+         return
+      }
+    }
+  }
+
+  if (staff.do_not_schedule_months && staff.do_not_schedule_months.includes(currentMonthStr.value)) {
+    Swal.fire('แจ้งเตือน', 'พนักงานท่านนี้งดจัดเวรในเดือนนี้', 'warning')
     return
   }
 
@@ -181,7 +252,7 @@ const printRoster = () => {
     <div class="bg-teal-50 border border-teal-200 rounded-xl p-4 flex items-center justify-between shadow-sm print:hidden">
       <div class="flex items-center space-x-3 text-teal-800">
         <span class="text-xl">🔷</span>
-        <p><strong>คำแนะนำ:</strong> จิ้มเลือกประเภทเวร แล้วคลิกลงบนตารางเพื่อสลับเวร</p>
+        <p><strong>คำแนะนำ:</strong> จิ้มเลือกประเภทเวร ที่แถบด้านซ้าย แล้วคลิกลงบนช่องตารางเพื่อสลับเวรของพนักงานแต่ละคนได้ทันที หรือกดปุ่ม จัดเวรอัตโนมัติ เพื่อทดลองระบบคำนวณเวร</p>
       </div>
       <div class="flex items-center space-x-2">
         <label class="text-sm font-medium text-teal-800">เลือกเดือน:</label>
@@ -201,6 +272,10 @@ const printRoster = () => {
         </button>
       </div>
       <div class="flex items-center space-x-3">
+        <button v-if="rosterStatus === 'DRAFT'" @click="clearRoster" class="px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white rounded-lg font-medium shadow-md transition-all flex items-center">
+          <Trash2 :size="18" class="mr-2" />
+          ล้างข้อมูล
+        </button>
         <button v-if="rosterStatus === 'DRAFT'" @click="autoGenerate" class="px-4 py-2 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white rounded-lg font-medium shadow-md transition-all flex items-center">
           <Sparkles :size="18" class="mr-2" />
           จัดเวรอัตโนมัติ (AI)
@@ -238,6 +313,7 @@ const printRoster = () => {
           :shift-types="shiftTypes"
           :rosters="rosters"
           :holidays="holidays"
+          :current-month="currentMonthStr"
           @cell-click="handleCellClick"
         />
       </div>

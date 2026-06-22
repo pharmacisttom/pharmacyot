@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { auth } from '../lib/apiClient'
 import { logActivity } from '../lib/logger'
-import { LogOut, LayoutDashboard, CalendarDays, Users, Clock, FileText, Briefcase, Calendar, Store, UserCircle } from 'lucide-vue-next'
+import { LogOut, LayoutDashboard, CalendarDays, Users, Clock, FileText, Briefcase, Calendar, Store, UserCircle, Activity } from 'lucide-vue-next'
 
 const router = useRouter()
 const isDark = ref(false)
@@ -23,8 +23,8 @@ const navItems = [
   { name: 'จัดการตำแหน่ง', path: '/positions', icon: Briefcase },
   { name: 'จัดการประเภทเวร', path: '/shifts', icon: Clock },
   { name: 'จัดการวันหยุดนักขัตฤกษ์', path: '/holidays', icon: Calendar },
-  { name: 'สรุปค่าตอบแทน', path: '/summary', icon: FileText },
-  { name: 'รายงานสรุป', path: '/report', icon: FileText },
+  { name: 'สรุปค่าตอบแทน (Summary)', path: '/report', icon: FileText },
+  { name: 'ระบบ Logs', path: '/logs', icon: Activity },
 ]
 </script>
 

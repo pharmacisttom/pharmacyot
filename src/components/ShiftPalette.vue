@@ -16,29 +16,28 @@ const props = defineProps({
 const emit = defineEmits(['select-shift'])
 
 const getBorderColor = (shift) => {
-  if (shift.code === 'M') return 'border-orange-200'
-  if (shift.code === 'E') return 'border-blue-200'
-  if (shift.code === 'N') return 'border-purple-200'
-  if (shift.code === 'OFF') return 'border-slate-200'
-  if (shift.code === 'L') return 'border-rose-200'
+  // Extract border color from the background color class if possible, or fallback to a standard border
+  if (shift.color_bg) {
+    return shift.color_bg.replace('bg-', 'border-')
+  }
   return 'border-gray-200'
 }
 
 const getTextColor = (shift) => {
-  if (shift.code === 'M') return 'text-orange-600'
-  if (shift.code === 'E') return 'text-blue-600'
-  if (shift.code === 'N') return 'text-purple-600'
-  if (shift.code === 'OFF') return 'text-slate-600'
-  if (shift.code === 'L') return 'text-rose-600'
-  return 'text-gray-600'
+  return shift.color_text || 'text-gray-600'
 }
 </script>
 
 <template>
   <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-    <div class="flex items-center space-x-2 mb-4 text-navy-800 font-bold">
-      <span class="text-xl">🎨</span>
-      <h3>พาเลทเครื่องมือเวร</h3>
+    <div class="flex items-center justify-between mb-4">
+      <div class="flex items-center space-x-2 text-navy-800 font-bold">
+        <span class="text-xl">🎨</span>
+        <h3>พาเลทเครื่องมือเวร</h3>
+      </div>
+      <router-link to="/shifts" class="text-xs flex items-center text-teal-600 hover:text-teal-800 bg-teal-50 px-2 py-1 rounded border border-teal-100 transition-colors">
+        <span class="mr-1">⚙️</span> จัดการ
+      </router-link>
     </div>
     
     <div class="space-y-3">
@@ -53,7 +52,7 @@ const getTextColor = (shift) => {
             : getBorderColor(shift) + ' hover:border-teal-300'
         ]"
       >
-        <div class="flex items-center justify-center w-10 h-10 rounded font-bold text-lg bg-white shadow-sm border border-slate-100" :class="getTextColor(shift)">
+        <div class="flex items-center justify-center w-10 h-10 rounded font-bold text-lg shadow-sm border border-slate-100" :class="[shift.color_bg || 'bg-white', getTextColor(shift)]">
           {{ shift.code === 'OFF' ? 'Off' : shift.code }}
         </div>
         <div class="ml-3 flex-1">

@@ -15,9 +15,10 @@ const loading = ref(true)
 const fetchDashboardData = async () => {
   try {
     loading.value = true
-    const [staff, rosters] = await Promise.all([
+    const [staff, rosters, shiftTypes] = await Promise.all([
       api.get('/api/staff'),
-      api.get('/api/rosters')
+      api.get('/api/rosters'),
+      api.get('/api/shifts')
     ])
 
     stats.value.totalStaff = staff.filter(s => s.is_active).length
@@ -35,7 +36,8 @@ const fetchDashboardData = async () => {
     const hoursPerStaff = {}
     currentWeekRosters.forEach(r => {
       if (!hoursPerStaff[r.staff_id]) hoursPerStaff[r.staff_id] = 0
-      const duration = parseFloat(r.shift_type?.duration_hours || 0)
+      const st = shiftTypes.find(s => s.id === r.shift_id)
+      const duration = parseFloat(st?.duration_hours || 0)
       hoursPerStaff[r.staff_id] += duration
     })
 

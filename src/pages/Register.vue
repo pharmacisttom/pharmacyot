@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../lib/apiClient'
 import Swal from 'sweetalert2'
@@ -8,7 +8,17 @@ const router = useRouter()
 const email = ref('')
 const password = ref('')
 const confirmPassword = ref('')
+const selectedStaffId = ref('')
 const loading = ref(false)
+const staffList = ref([])
+
+onMounted(async () => {
+  try {
+    staffList.value = await api.get('/api/staff')
+  } catch (error) {
+    console.error('Failed to load staff list:', error)
+  }
+})
 
 const handleRegister = async () => {
   if (password.value !== confirmPassword.value) {
@@ -16,11 +26,17 @@ const handleRegister = async () => {
     return
   }
 
+  if (!selectedStaffId.value) {
+    Swal.fire('ข้อผิดพลาด', 'กรุณาเลือกเจ้าหน้าที่เพื่อผูกบัญชี', 'warning')
+    return
+  }
+
   try {
     loading.value = true
     await api.post('/api/auth/register', {
       email: email.value,
-      password: password.value
+      password: password.value,
+      staff_id: selectedStaffId.value
     })
     
     await Swal.fire('สำเร็จ', 'สมัครสมาชิกเรียบร้อยแล้ว คุณสามารถเข้าสู่ระบบได้ทันที', 'success')
@@ -83,6 +99,20 @@ const handleRegister = async () => {
               class="w-full px-4 py-3 bg-white/50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all"
               placeholder="••••••••"
             >
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">ผูกบัญชีกับเจ้าหน้าที่</label>
+            <select 
+              v-model="selectedStaffId" 
+              required
+              class="w-full px-4 py-3 bg-white/50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all"
+            >
+              <option value="" disabled>-- เลือกเจ้าหน้าที่ --</option>
+              <option v-for="staff in staffList" :key="staff.id" :value="staff.id">
+                {{ staff.first_name }} {{ staff.last_name }} ({{ staff.position_title || staff.role }})
+              </option>
+            </select>
           </div>
 
           <button 

@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHashHistory } from 'vue-router'
 import { auth } from '../lib/apiClient'
 import HolidayManage from '../pages/HolidayManage.vue'
 import Login from '../pages/Login.vue'
@@ -59,9 +59,20 @@ const routes = [
         component: () => import('../pages/SummaryReport.vue')
       },
       {
+        path: 'summary',
+        name: 'SummaryReportAlias',
+        component: () => import('../pages/SummaryReport.vue')
+      },
+      {
         path: 'market',
         name: 'ShiftMarket',
         component: ShiftMarket
+      },
+      {
+        path: 'logs',
+        name: 'ActivityLogs',
+        component: () => import('../pages/ActivityLogs.vue'),
+        meta: { requiresAdmin: true }
       },
       {
         path: 'myschedule',
@@ -73,7 +84,7 @@ const routes = [
 ]
 
 const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
+  history: createWebHashHistory(import.meta.env.BASE_URL),
   routes
 })
 

@@ -61,7 +61,8 @@ const openAddModal = () => {
     end_time: '',
     duration_hours: 8,
     color_bg: 'bg-teal-100',
-    color_text: 'text-teal-800'
+    color_text: 'text-teal-800',
+    is_active: true
   }
   isModalOpen.value = true
 }

@@ -9,4 +9,6 @@ const app = createApp(App)
 app.use(createPinia())
 app.use(router)
 
+import { api } from './lib/apiClient.js'
+
 app.mount('#app')

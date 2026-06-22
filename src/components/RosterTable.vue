@@ -27,6 +27,10 @@ const props = defineProps({
   holidays: {
     type: Array,
     default: () => []
+  },
+  currentMonth: {
+    type: String,
+    required: false
   }
 })
 
@@ -71,6 +75,20 @@ const calculateTotalHours = (staffId) => {
   return total
 }
 
+const calculateTotalShifts = (staffId) => {
+  let total = 0
+  dateColumns.value.forEach(col => {
+    const dailyRosters = getRostersForCell(staffId, col.formattedDate)
+    dailyRosters.forEach(r => {
+      const st = getShiftType(r.shift_id)
+      if (st && st.code !== 'OFF' && st.code !== 'L') {
+        total++
+      }
+    })
+  })
+  return total
+}
+
 const calculateShiftCount = (dateStr, shiftCode) => {
   let count = 0
   props.rosters.forEach(r => {
@@ -92,7 +110,7 @@ const getDailyTotalShifts = (dateStr) => {
     <div class="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
       <div class="flex items-center space-x-2 text-navy-800 font-bold">
         <span class="text-xl">📅</span>
-        <h3>ตารางวางปฏิทินปฏิบัติงานกลุ่มงานเภสัชกรรม ({{ days }} วัน)</h3>
+        <h3>ตารางวางปฏิทินปฏิบัติงาน ({{ days }} วัน)</h3>
       </div>
     </div>
     
@@ -114,7 +132,8 @@ const getDailyTotalShifts = (dateStr) => {
               <div class="text-[10px]" :class="(col.dayName === 'อา.' || col.isHoliday) ? 'text-red-400' : (col.dayName === 'ส.' ? 'text-blue-400' : 'text-slate-400')">{{ col.dayName }}</div>
               <div :class="(col.dayName === 'อา.' || col.isHoliday) ? 'text-red-600' : (col.dayName === 'ส.' ? 'text-blue-600' : 'text-slate-700')">{{ col.dayNumber }}</div>
             </th>
-            <th class="py-2 px-2 font-bold text-center border-l border-slate-200 w-16 sticky right-0 bg-white shadow-[-1px_0_0_0_#e2e8f0] z-10">ชม. รวม</th>
+            <th class="py-2 px-2 font-bold text-center border-l border-slate-200 w-16 sticky right-16 bg-white shadow-[-1px_0_0_0_#e2e8f0] z-10">จำนวน<br>เวร</th>
+            <th class="py-2 px-2 font-bold text-center border-l border-slate-200 w-16 sticky right-0 bg-white shadow-[-1px_0_0_0_#e2e8f0] z-10">ชม.<br>รวม</th>
           </tr>
         </thead>
         <tbody>
@@ -126,6 +145,7 @@ const getDailyTotalShifts = (dateStr) => {
             <td class="py-2 px-2 sticky left-0 bg-white group-hover:bg-teal-50 shadow-[1px_0_0_0_#e2e8f0] z-10">
               <div class="font-bold text-navy-800 truncate" :title="`${staff.first_name} ${staff.last_name}`">
                 {{ staff.first_name }} {{ staff.last_name }}
+                <span v-if="staff.do_not_schedule_months && staff.do_not_schedule_months.includes(currentMonth)" class="text-rose-500 text-[10px] ml-1">(งดจัดเวร)</span>
               </div>
               <div class="text-[10px] text-slate-500 truncate">{{ staff.position_title || staff.role }}</div>
             </td>
@@ -133,10 +153,18 @@ const getDailyTotalShifts = (dateStr) => {
             <td 
               v-for="col in dateColumns" 
               :key="col.formattedDate"
-              class="p-0 border-l border-slate-200 text-center relative align-top cursor-pointer hover:bg-slate-100"
+              class="p-0 border-l border-slate-200 text-center relative align-top"
+              :class="[
+                staff.do_not_schedule_months && staff.do_not_schedule_months.includes(currentMonth) 
+                  ? 'bg-rose-50/50 cursor-not-allowed' 
+                  : [
+                      'cursor-pointer hover:bg-slate-100',
+                      col.dayName === 'อา.' || col.isHoliday ? 'bg-red-50/30' : (col.dayName === 'ส.' ? 'bg-blue-50/30' : '')
+                    ]
+              ]"
               @click="emit('cell-click', { staff, date: col.formattedDate, currentRosters: getRostersForCell(staff.id, col.formattedDate) })"
             >
-              <div class="min-h-[40px] w-full p-0.5 flex flex-col gap-0.5">
+              <div class="min-h-[40px] w-full p-0.5 flex flex-col gap-0.5" :class="{'opacity-30': staff.do_not_schedule_months && staff.do_not_schedule_months.includes(currentMonth)}">
                 <div 
                   v-for="roster in getRostersForCell(staff.id, col.formattedDate)" 
                   :key="roster.id"
@@ -152,6 +180,9 @@ const getDailyTotalShifts = (dateStr) => {
               </div>
             </td>
             
+            <td class="py-2 px-2 text-center border-l border-slate-200 font-bold text-emerald-600 sticky right-16 bg-white shadow-[-1px_0_0_0_#e2e8f0] z-10">
+              {{ calculateTotalShifts(staff.id) }}
+            </td>
             <td class="py-2 px-2 text-center border-l border-slate-200 font-bold text-orange-600 sticky right-0 bg-white shadow-[-1px_0_0_0_#e2e8f0] z-10">
               {{ calculateTotalHours(staff.id) }}
             </td>
@@ -160,16 +191,25 @@ const getDailyTotalShifts = (dateStr) => {
         
         <!-- Summary Rows -->
         <tfoot>
-          <tr class="bg-slate-50 border-t-2 border-slate-300 text-slate-600 font-medium">
-            <td class="py-2 px-2 sticky left-0 bg-slate-50 shadow-[1px_0_0_0_#e2e8f0] z-10">จำนวนเวรทั้งหมดในแต่ละวัน</td>
-            <td 
-              v-for="col in dateColumns" 
-              :key="col.formattedDate"
-              class="py-2 px-1 border-l border-slate-200 text-center font-bold text-teal-700"
-            >
-              {{ getDailyTotalShifts(col.formattedDate) }}
+          <tr 
+            v-for="(shift, index) in shiftTypes.filter(s => s.code !== 'OFF' && s.code !== 'L')" 
+            :key="'summary-'+shift.id"
+            class="bg-white border-slate-100"
+            :class="index === 0 ? 'border-t-2 border-slate-200' : 'border-t'"
+          >
+            <td class="py-2 px-3 font-bold text-slate-700 sticky left-0 bg-white shadow-[1px_0_0_0_#e2e8f0] z-10">
+              จำนวนพนักงาน{{ shift.name }} ({{ shift.code }})
             </td>
-            <td class="border-l border-slate-200 sticky right-0 bg-slate-50 shadow-[-1px_0_0_0_#e2e8f0] z-10"></td>
+            <td v-for="col in dateColumns" :key="shift.code+'-'+col.formattedDate" 
+                class="py-2 px-1 text-center border-l border-slate-100"
+                :class="col.dayName === 'อา.' || col.isHoliday ? 'bg-red-50/30' : (col.dayName === 'ส.' ? 'bg-blue-50/30' : '')">
+              <span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold"
+                :class="calculateShiftCount(col.formattedDate, shift.code) > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'">
+                {{ calculateShiftCount(col.formattedDate, shift.code) }}
+              </span>
+            </td>
+            <td class="border-l border-slate-100 sticky right-16 bg-white shadow-[-1px_0_0_0_#e2e8f0] z-10"></td>
+            <td class="border-l border-slate-100 sticky right-0 bg-white shadow-[-1px_0_0_0_#e2e8f0] z-10"></td>
           </tr>
         </tfoot>
       </table>
